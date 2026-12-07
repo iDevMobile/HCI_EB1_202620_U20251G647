@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rutas & Mapa — Frontend 60-30-10</title>
+  <style>
+    /* ==========================================================================
+       PALETA 60-30-10:
+       - 60% Dominante: Blanco (#FFFFFF / #F9FCFA)
+       - 30% Secundario: Verde claro (#DDF3E4 / #BCE8CA)
+       - 10% Acento: Verde oscuro (#14532D / #1E6B3B)
+       ========================================================================== */
+    :root {
+      --bg-dominant: #FFFFFF;
+      --bg-surface: #F7FCF9;
+      --green-light: #DDF3E4;
+      --green-light-hover: #C6EAD2;
+      --green-light-border: #9FD6B2;
+      --green-dark: #14532D;
+      --green-dark-accent: #1E6B3B;
+      --text-main: #0F291A;
+      --text-muted: #436852;
+      --header-height: 48px;
+      --nav-height: 68px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-soft: 0 4px 14px rgba(20, 83, 45, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--green-light);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* Contenedor Mobile-First que se adapta en pantallas anchas */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      background-color: var(--bg-dominant);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 30px rgba(20, 83, 45, 0.12);
+    }
+
+    /* Barra superior común: botón hamburguesa + barra "Buscar" */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background-color: var(--bg-dominant);
+      border-bottom: 1px solid var(--green-light);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .menu-btn {
+      width: var(--header-height);
+      height: var(--header-height);
+      min-width: var(--header-height);
+      border-radius: 12px;
+      border: 1.5px solid var(--green-dark);
+      background-color: var(--green-light);
+      color: var(--green-dark);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .menu-btn:hover {
+      background-color: var(--green-light-hover);
+    }
+
+    .menu-btn:active {
+      transform: scale(0.96);
+    }
+
+    .search-box {
+      flex: 1;
+      height: var(--header-height);
+      background-color: var(--green-light);
+      border: 1.5px solid var(--green-light-border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 8px;
+    }
+
+    .search-box input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .search-box input::placeholder {
+      color: var(--green-dark);
+      font-weight: 500;
+      opacity: 0.85;
+    }
+
+    /* Área principal de vistas */
+    .main-content {
+      flex: 1;
+      padding: 14px 14px calc(var(--nav-height) + 20px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background-color: var(--bg-dominant);
+      position: relative;
+    }
+
+    .page {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .page.active {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       PÁGINA 1: MAPA PRINCIPAL (Ubicación actual + Mapa interactivo + Brújula)
+       ========================================================================== */
+    .location-header {
+      background-color: var(--green-light);
+      border-left: 5px solid var(--green-dark);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+    }
+
+    .location-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--green-dark);
+      font-weight: 700;
+    }
+
+    .location-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--green-dark);
+      margin-top: 2px;
+    }
+
+    .map-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 330px;
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--green-light-border);
+      background-color: var(--bg-surface);
+      overflow: hidden;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .map-canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 330px;
+      transform-origin: center center;
+      transition: transform 0.25s ease;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(20, 83, 45, 0.14) 0, rgba(20, 83, 45, 0.14) 8px, transparent 9px),
+        repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(30, 107, 59, 0.14) 38px, rgba(30, 107, 59, 0.14) 40px),
+        repeating-linear-gradient(90deg, transparent, transparent 38px, rgba(30, 107, 59, 0.14) 38px, rgba(30, 107, 59, 0.14) 40px),
+        linear-gradient(135deg, #F7FCF9 0%, #DDF3E4 100%);
+      position: relative;
+    }
+
+    .map-road-main {
+      position: absolute;
+      top: 48%;
+      left: -10%;
+      width: 120%;
+      height: 12px;
+      background-color: var(--bg-dominant);
+      border-top: 2px solid var(--green-dark-accent);
+      border-bottom: 2px solid var(--green-dark-accent);
+      transform: rotate(-12deg);
+    }
+
+    .map-road-secondary {
+      position: absolute;
+      top: 15%;
+      left: 35%;
+      width: 10px;
+      height: 75%;
+      background-color: var(--bg-dominant);
+      border-left: 2px solid var(--green-light-border);
+      border-right: 2px solid var(--green-light-border);
+      transform: rotate(18deg);
+    }
+
+    .current-pin {
+      position: absolute;
+      top: 46%;
+      left: 48%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .current-pin-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background-color: var(--green-dark);
+      border: 3px solid var(--bg-dominant);
+      box-shadow: 0 0 0 6px rgba(20, 83, 45, 0.22);
+    }
+
+    .current-pin-tag {
+      background-color: var(--green-dark);
+      color: var(--bg-dominant);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Controles de zoom/rotación en esquina superior derecha del mapa */
+    .map-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 5;
+    }
+
+    .map-ctrl-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1.5px solid var(--green-dark);
+      background-color: var(--bg-dominant);
+      color: var(--green-dark);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .map-ctrl-btn:hover {
+      background-color: var(--green-light);
+    }
+
+    /* Brújula en la parte inferior del mapa, a la izquierda, sobre los botones de navegación */
+    .compass-btn {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 2px solid var(--green-dark);
+      background-color: var(--bg-dominant);
+      color: var(--green-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-soft);
+      z-index: 6;
+    }
+
+    .compass-btn:hover {
+      background-color: var(--green-light);
+    }
+
+    .compass-n {
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: var(--green-dark);
+      line-height: 1;
+    }
+
+    /* ==========================================================================
+       PÁGINA 2: INICIO (Origen -> Destino + Mapa aéreo objetivo + Características)
+       ========================================================================== */
+    .route-banner {
+      background-color: var(--green-light);
+      border: 1.5px solid var(--green-light-border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .route-banner-text {
+      font-size: 1.05rem;
+      line-height: 1.4;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .route-banner-text span.highlight {
+      color: var(--green-dark);
+      text-decoration: underline;
+      text-decoration-color: var(--green-dark-accent);
+      text-underline-offset: 3px;
+    }
+
+    .aerial-box {
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--green-light-border);
+      overflow: hidden;
+      background-color: var(--bg-surface);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .aerial-view {
+      height: 190px;
+      position: relative;
+      background:
+        radial-gradient(circle at 68% 42%, rgba(20, 83, 45, 0.24) 0, rgba(20, 83, 45, 0.24) 24px, transparent 25px),
+        repeating-linear-gradient(45deg, rgba(20, 83, 45, 0.06) 0, rgba(20, 83, 45, 0.06) 10px, transparent 10px, transparent 20px),
+        linear-gradient(160deg, #E8F7ED 0%, #BCE8CA 65%, #9FD6B2 100%);
+    }
+
+    .target-marker {
+      position: absolute;
+      top: 42%;
+      left: 68%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .target-badge {
+      background-color: var(--green-dark);
+      color: var(--bg-dominant);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .target-pin {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background-color: var(--bg-dominant);
+      border: 4px solid var(--green-dark);
+    }
+
+    .aerial-footer {
+      padding: 10px 14px;
+      background-color: var(--bg-dominant);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--green-light);
+    }
+
+    .aerial-footer strong {
+      color: var(--green-dark);
+    }
+
+    .section-heading {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--green-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .trip-features {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .feature-card {
+      background-color: var(--bg-dominant);
+      border: 1.5px solid var(--green-light-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .feature-card.accent {
+      background-color: var(--green-light);
+      border-color: var(--green-dark);
+    }
+
+    .feature-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .feature-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--green-dark);
+    }
+
+    .link-alt-routes {
+      align-self: flex-start;
+      background: none;
+      border: none;
+      color: var(--green-dark);
+      font-weight: 700;
+      font-size: 0.88rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       PÁGINA 3: RUTAS ALTERNATIVAS (Dentro del flujo de Mapa)
+       ========================================================================== */
+    .alt-routes-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--green-light);
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--green-light-border);
+    }
+
+    .alt-routes-header h2 {
+      font-size: 1.05rem;
+      color: var(--green-dark);
+      font-weight: 800;
+    }
+
+    .back-map-btn {
+      background-color: var(--green-dark);
+      color: var(--bg-dominant);
+      border: none;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .routes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .route-box {
+      background-color: var(--bg-dominant);
+      border: 1.5px solid var(--green-light-border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow-soft);
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .route-box.selected {
+      background-color: var(--green-light);
+      border-color: var(--green-dark);
+      border-width: 2px;
+    }
+
+    .route-box-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .route-name {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--green-dark);
+    }
+
+    .route-pill {
+      background-color: var(--green-dark);
+      color: var(--bg-dominant);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .route-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.86rem;
+      color: var(--text-main);
+    }
+
+    .route-select-btn {
+      align-self: flex-end;
+      background-color: var(--bg-dominant);
+      color: var(--green-dark);
+      border: 1.5px solid var(--green-dark);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .route-box.selected .route-select-btn {
+      background-color: var(--green-dark);
+      color: var(--bg-dominant);
+    }
+
+    /* ==========================================================================
+       PERFIL (Vista complementaria accesible desde la barra inferior)
+       ========================================================================== */
+    .profile-card {
+      background-color: var(--green-light);
+      border: 1.5px solid var(--green-light-border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .profile-card h2 {
+      color: var(--green-dark);
+      font-size: 1.15rem;
+    }
+
+    .profile-card p {
+      font-size: 0.9rem;
+      color: var(--text-main);
+    }
+
+    /* ==========================================================================
+       BARRA INFERIOR DE 3 BOTONES: Inicio, Mapa, Perfil
+       ========================================================================== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      height: var(--nav-height);
+      background-color: var(--bg-dominant);
+      border-top: 2px solid var(--green-light);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 30;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .nav-btn.active {
+      background-color: var(--green-light);
+      color: var(--green-dark);
+      border-top: 3px solid var(--green-dark);
+    }
+
+    /* ==========================================================================
+       ADAPTACIÓN RESPONSIVE A PANTALLAS MEDIANAS Y GRANDES (TABLET / ESCRITORIO)
+       ========================================================================== */
+    @media (min-width: 768px) {
+      body {
+        padding: 20px;
+      }
+
+      .app-shell {
+        max-width: 960px;
+        min-height: calc(100dvh - 40px);
+        border-radius: 24px;
+        overflow: hidden;
+      }
+
+      .bottom-nav {
+        position: static;
+        transform: none;
+        max-width: 100%;
+        border-top: 2px solid var(--green-light);
+      }
+
+      .main-content {
+        padding: 20px 24px 24px;
+      }
+
+      .page-inicio.active {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+        gap: 18px;
+      }
+
+      .page-inicio .route-banner {
+        grid-column: 1 / -1;
+      }
+
+      .trip-features {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .routes-list {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (min-width: 1100px) {
+      .app-shell {
+        max-width: 1120px;
+      }
+
+      .routes-list {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- BARRA SUPERIOR COMÚN: BOTÓN 3 RAYAS + BARRA "BUSCAR" -->
+    <header class="top-bar">
+      <button class="menu-btn" type="button" aria-label="Menú" onclick="openMapRoutes()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+
+      <label class="search-box" aria-label="Buscar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14532D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="Buscar" />
+      </label>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+      <!-- 1) PÁGINA MAPA (Ubicación actual + Mapa rotable/alejar + Brújula inferior izquierda) -->
+      <section id="page-mapa" class="page active" aria-label="Mapa">
+        <div class="location-header">
+          <div class="location-label">Ubicación actual</div>
+          <h1 class="location-title" id="currentLocationTitle">Av. Paseo de la República, 450</h1>
+        </div>
+
+        <div class="map-viewport">
+          <div id="mapCanvas" class="map-canvas">
+            <div class="map-road-main"></div>
+            <div class="map-road-secondary"></div>
+            <div class="current-pin">
+              <div class="current-pin-dot"></div>
+              <div class="current-pin-tag">Estás aquí</div>
+            </div>
+          </div>
+
+          <div class="map-controls" aria-label="Controles de mapa">
+            <button class="map-ctrl-btn" type="button" title="Alejar mapa" onclick="zoomMap(-0.15)">-</button>
+            <button class="map-ctrl-btn" type="button" title="Acercar mapa" onclick="zoomMap(0.15)">+</button>
+            <button class="map-ctrl-btn" type="button" title="Rotar 45°" onclick="rotateMap(45)">↻</button>
+          </div>
+
+          <button class="compass-btn" type="button" aria-label="Brújula" title="Restablecer orientación Norte" onclick="resetCompass()">
+            <span class="compass-n">N</span>
+            <svg id="compassNeedle" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14532D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 16 12 12 22 8 12" fill="#14532D" />
+            </svg>
+          </button>
+        </div>
+
+        <button class="link-alt-routes" type="button" onclick="openMapRoutes()">
+          Ver rutas alternativas en lista →
+        </button>
+      </section>
+
+      <!-- 2) PÁGINA INICIO (Origen -> Destino + Vista aérea objetivo + Características del viaje) -->
+      <section id="page-inicio" class="page page-inicio" aria-label="Inicio">
+        <div class="route-banner">
+          <p class="route-banner-text">
+            Desde <span class="highlight" id="originName">Av. Paseo de la República, 450</span>
+            hasta <span class="highlight" id="destinationName">Parque Central Miraflores</span>
+          </p>
+        </div>
+
+        <div class="aerial-box">
+          <div class="aerial-view" role="img" aria-label="Vista aérea del objetivo actual">
+            <div class="target-marker">
+              <div class="target-badge" id="targetBadge">Parque Central Miraflores</div>
+              <div class="target-pin"></div>
+            </div>
+          </div>
+          <div class="aerial-footer">
+            <span>Vista aérea · Objetivo actual</span>
+            <strong>Zoom aéreo 16x</strong>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-heading" style="margin-bottom: 10px;">
+            <span>Características del viaje</span>
+            <button class="link-alt-routes" type="button" onclick="openMapRoutes()">Rutas alternativas</button>
+          </div>
+
+          <div class="trip-features">
+            <div class="feature-card accent">
+              <span class="feature-label">Tiempo estimado</span>
+              <span class="feature-value" id="tripDuration">18 min</span>
+            </div>
+            <div class="feature-card">
+              <span class="feature-label">Distancia total</span>
+              <span class="feature-value" id="tripDistance">4.6 km</span>
+            </div>
+            <div class="feature-card">
+              <span class="feature-label">Tráfico actual</span>
+              <span class="feature-value" id="tripTraffic">Moderado</span>
+            </div>
+            <div class="feature-card accent">
+              <span class="feature-label">Ruta activa</span>
+              <span class="feature-value" id="tripRouteName">Vía Expresa Sur</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3) PÁGINA RUTAS ALTERNATIVAS (Dentro del apartado de Mapa) -->
+      <section id="page-rutas" class="page" aria-label="Rutas alternativas">
+        <div class="alt-routes-header">
+          <h2>Rutas alternativas</h2>
+          <button class="back-map-btn" type="button" onclick="switchTab('mapa')">Volver al mapa</button>
+        </div>
+
+        <div class="routes-list" id="routesList">
+          <article class="route-box selected" data-route="Vía Expresa Sur" data-duration="18 min" data-distance="4.6 km" data-traffic="Moderado">
+            <div class="route-box-top">
+              <span class="route-name">Ruta 1 · Vía Expresa Sur</span>
+              <span class="route-pill">Recomendada</span>
+            </div>
+            <div class="route-meta">
+              <span><strong>18 min</strong></span>
+              <span>4.6 km</span>
+              <span>Tráfico moderado</span>
+            </div>
+            <button class="route-select-btn" type="button" onclick="selectRoute(this)">Ruta seleccionada</button>
+          </article>
+
+          <article class="route-box" data-route="Av. Petit Thouars" data-duration="24 min" data-distance="5.1 km" data-traffic="Fluido">
+            <div class="route-box-top">
+              <span class="route-name">Ruta 2 · Av. Petit Thouars</span>
+              <span class="route-pill">Sin peaje</span>
+            </div>
+            <div class="route-meta">
+              <span><strong>24 min</strong></span>
+              <span>5.1 km</span>
+              <span>Tráfico fluido</span>
+            </div>
+            <button class="route-select-btn" type="button" onclick="selectRoute(this)">Elegir ruta</button>
+          </article>
+
+          <article class="route-box" data-route="Circuito de Playas" data-duration="21 min" data-distance="6.3 km" data-traffic="Fluido">
+            <div class="route-box-top">
+              <span class="route-name">Ruta 3 · Circuito de Playas</span>
+              <span class="route-pill">Panorámica</span>
+            </div>
+            <div class="route-meta">
+              <span><strong>21 min</strong></span>
+              <span>6.3 km</span>
+              <span>Tráfico fluido</span>
+            </div>
+            <button class="route-select-btn" type="button" onclick="selectRoute(this)">Elegir ruta</button>
+          </article>
+        </div>
+      </section>
+
+      <!-- VISTA PERFIL (Tercer botón de la barra inferior) -->
+      <section id="page-perfil" class="page" aria-label="Perfil">
+        <div class="profile-card">
+          <h2>Perfil del viajero</h2>
+          <p><strong>Ubicación base:</strong> Av. Paseo de la República, 450</p>
+          <p><strong>Destino frecuente:</strong> Parque Central Miraflores</p>
+          <p><strong>Preferencia:</strong> Priorizar rutas rápidas con menor congestión.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- BARRA INFERIOR CON 3 BOTONES: INICIO, MAPA, PERFIL -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button id="nav-inicio" class="nav-btn" type="button" onclick="switchTab('inicio')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+        </svg>
+        <span>Inicio</span>
+      </button>
+
+      <button id="nav-mapa" class="nav-btn active" type="button" onclick="switchTab('mapa')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+          <line x1="8" y1="2" x2="8" y2="18" />
+          <line x1="16" y1="6" x2="16" y2="22" />
+        </svg>
+        <span>Mapa</span>
+      </button>
+
+      <button id="nav-perfil" class="nav-btn" type="button" onclick="switchTab('perfil')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>Perfil</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    let mapScale = 1;
+    let mapRotation = 0;
+
+    function updateMapTransform() {
+      const canvas = document.getElementById("mapCanvas");
+      const needle = document.getElementById("compassNeedle");
+      canvas.style.transform = `scale(${mapScale.toFixed(2)}) rotate(${mapRotation}deg)`;
+      needle.style.transform = `rotate(${-mapRotation}deg)`;
+    }
+
+    function zoomMap(delta) {
+      mapScale = Math.min(1.6, Math.max(0.6, mapScale + delta));
+      updateMapTransform();
+    }
+
+    function rotateMap(deg) {
+      mapRotation = (mapRotation + deg) % 360;
+      updateMapTransform();
+    }
+
+    function resetCompass() {
+      mapRotation = 0;
+      mapScale = 1;
+      updateMapTransform();
+    }
+
+    function switchTab(tabName) {
+      const pages = document.querySelectorAll(".page");
+      pages.forEach((p) => p.classList.remove("active"));
+
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+
+      if (tabName === "inicio") {
+        document.getElementById("page-inicio").classList.add("active");
+        document.getElementById("nav-inicio").classList.add("active");
+      } else if (tabName === "mapa") {
+        document.getElementById("page-mapa").classList.add("active");
+        document.getElementById("nav-mapa").classList.add("active");
+      } else if (tabName === "rutas") {
+        document.getElementById("page-rutas").classList.add("active");
+        document.getElementById("nav-mapa").classList.add("active");
+      } else if (tabName === "perfil") {
+        document.getElementById("page-perfil").classList.add("active");
+        document.getElementById("nav-perfil").classList.add("active");
+      }
+    }
+
+    function openMapRoutes() {
+      switchTab("rutas");
+    }
+
+    function selectRoute(btn) {
+      const card = btn.closest(".route-box");
+      document.querySelectorAll(".route-box").forEach((box) => {
+        box.classList.remove("selected");
+        box.querySelector(".route-select-btn").textContent = "Elegir ruta";
+      });
+
+      card.classList.add("selected");
+      btn.textContent = "Ruta seleccionada";
+
+      document.getElementById("tripDuration").textContent = card.dataset.duration;
+      document.getElementById("tripDistance").textContent = card.dataset.distance;
+      document.getElementById("tripTraffic").textContent = card.dataset.traffic;
+      document.getElementById("tripRouteName").textContent = card.dataset.route;
+    }
+  </script>
+</body>
+</html>
